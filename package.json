@@ -1,6 +1,6 @@
 {
   "name": "halo-slicer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Halo Slicer — a glass-pill slicer for Power BI with sliding thumb, per-value glow, and animated shimmer. Bind 1–5 fields; cross-filters the report like a native slicer.",
   "main": "src/visual.ts",
   "scripts": {

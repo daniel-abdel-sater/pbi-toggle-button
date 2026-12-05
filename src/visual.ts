@@ -14,7 +14,7 @@ import DataView = powerbi.DataView;
 
 import { FormattingSettingsService, formattingSettings } from "powerbi-visuals-utils-formattingmodel";
 import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
-import { ToggleFormattingModel, clr, hexToRgbTriplet } from "./settings";
+import { ToggleFormattingModel, clr, hexToRgbTriplet, sanitizeSettings } from "./settings";
 
 // Lightweight diagnostic logging — set to true in dev, false for release
 const TB_DEBUG = false;
@@ -123,9 +123,9 @@ export class Visual implements IVisual {
     private static readonly PER_TOGGLE_CARDS: ReadonlyArray<"title"|"content"|"text"|"thumb"|"selection"|"spacing"|"animation"> = ["title", "content", "text", "thumb", "selection", "spacing", "animation"];
 
     private log(...args: unknown[]): void {
+        // Shipped src has no console output (AppSource cert). To debug locally, set TB_DEBUG
+        // and print `[TB #${this._id}]` + args here.
         if (!TB_DEBUG) return;
-        // eslint-disable-next-line no-console
-        console.log(`%c[TB #${this._id}]`, "color:#4f8cff;font-weight:bold", ...args);
     }
 
     constructor(options?: VisualConstructorOptions) {
@@ -212,9 +212,9 @@ export class Visual implements IVisual {
             this.log(`  general.filter: ${generalFilter ? JSON.stringify(generalFilter).slice(0, 300) : "absent"}`);
 
             if (settingsDv) {
-                this.fmtSettings = this.fmtService.populateFormattingSettingsModel(
+                this.fmtSettings = sanitizeSettings(this.fmtService.populateFormattingSettingsModel(
                     ToggleFormattingModel, settingsDv
-                );
+                ));
                 // §11.0c: text-typed ItemDropdowns are not reliably bound by populate.
                 const meta = settingsDv.metadata?.objects as Record<string, Record<string, unknown> | undefined> | undefined;
                 const syncDropdown = (
@@ -378,8 +378,6 @@ export class Visual implements IVisual {
             this.applyLayout();
         } catch (e) {
             renderFailed = true;
-            // eslint-disable-next-line no-console
-            console.error("[HaloSlicer] update error:", e);
             this.host.eventService.renderingFailed(options, String(e));
         } finally {
             if (!renderFailed) this.host.eventService.renderingFinished(options);
@@ -1222,8 +1220,7 @@ export class Visual implements IVisual {
             this.log(`  applyJsonFilter OK`);
         } catch (e) {
             this.log(`  applyJsonFilter THREW: ${(e as Error)?.message || e}`);
-            // eslint-disable-next-line no-console
-            console.error("[HaloSlicer] applyJsonFilter error:", e);
+            this.host.displayWarningIcon("Filter not applied", String((e as Error)?.message || e));
         }
     }
 

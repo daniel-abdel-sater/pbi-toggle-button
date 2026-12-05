@@ -848,3 +848,28 @@ export const hexToRgbTriplet = (hex: string, fallback: string = "96, 165, 250"):
     const n = parseInt(m[1], 16);
     return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
 };
+
+/** §3.9 — report-theme wildcards can send any value for a matching object/property.
+ *  Dropdown value not in its items → default item; NumUpDown not a finite number → default,
+ *  then clamped to options.minValue / maxValue when set. Run right after populate. */
+export function sanitizeSettings(model: ToggleFormattingModel): ToggleFormattingModel {
+    const defaults = new ToggleFormattingModel();
+    model.cards.forEach((card, ci) => {
+        const defSlices = (defaults.cards[ci] as FormattingSettingsCard).slices;
+        (card as FormattingSettingsCard).slices.forEach((slice, si) => {
+            const def = defSlices[si];
+            if (slice instanceof formattingSettings.ItemDropdown) {
+                const v = (slice.value as { value?: unknown } | undefined)?.value;
+                const items = (slice.items || []) as Array<{ value: unknown }>;
+                if (!items.some(it => it.value === v)) slice.value = (def as formattingSettings.ItemDropdown).value;
+            } else if (slice instanceof formattingSettings.NumUpDown) {
+                const o = slice.options;
+                let n = typeof slice.value === "number" && isFinite(slice.value) ? slice.value : (def as formattingSettings.NumUpDown).value;
+                if (o?.minValue && n < o.minValue.value) n = o.minValue.value;
+                if (o?.maxValue && n > o.maxValue.value) n = o.maxValue.value;
+                slice.value = n;
+            }
+        });
+    });
+    return model;
+}
