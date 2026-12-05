@@ -84,11 +84,32 @@
     "capsule": {
       "displayName": "Capsule",
       "properties": {
-        "cornerRadius":     { "displayName": "Roundness (%)",           "type": { "numeric": true } },
-        "thumbPadding":     { "displayName": "Track Padding (px)",      "type": { "numeric": true } },
-        "trackBgTopAlpha":  { "displayName": "Track Top α (×1000)",    "type": { "numeric": true } },
-        "trackBgBotAlpha":  { "displayName": "Track Bottom α (×1000)", "type": { "numeric": true } },
-        "trackBorderAlpha": { "displayName": "Track Border α (×1000)", "type": { "numeric": true } }
+        "trackRadius":  { "displayName": "Capsule Radius (px)", "type": { "numeric": true } },
+        "thumbPadding": { "displayName": "Track Padding (px)",  "type": { "numeric": true } }
+      }
+    },
+    "trackFill": {
+      "displayName": "Track Fill",
+      "properties": {
+        "cornerRadius":     { "displayName": "Track Radius (%)",             "type": { "numeric": true } },
+        "trackBgColor":     { "displayName": "Background Color",             "type": { "fill": { "solid": { "color": true } } } },
+        "trackBgTopAlpha":  { "displayName": "Background Top α (×1000)",    "type": { "numeric": true } },
+        "trackBgBotAlpha":  { "displayName": "Background Bottom α (×1000)", "type": { "numeric": true } },
+        "trackBorderAlpha": { "displayName": "Border α (×1000)",            "type": { "numeric": true } },
+        "trackLineColor":   { "displayName": "Edge Line Color",              "type": { "fill": { "solid": { "color": true } } } },
+        "trackLineAlpha":   { "displayName": "Edge Line α (×100)",           "type": { "numeric": true } },
+        "trackLineBlur":    { "displayName": "Edge Line Blur (px)",           "type": { "numeric": true } }
+      }
+    },
+    "thumbStyle": {
+      "displayName": "Thumb Style",
+      "properties": {
+        "thumbFillStyle": { "displayName": "Fill Style",        "type": { "text": true } },
+        "thumbShape":     { "displayName": "Shape",             "type": { "text": true } },
+        "paraAngle":      { "displayName": "Angle Direction",   "type": { "text": true } },
+        "paraSkew":       { "displayName": "Skew Amount (%)",   "type": { "numeric": true } },
+        "thumbFloating":  { "displayName": "Floating Thumb",    "type": { "bool": true } },
+        "thumbOverhang":  { "displayName": "Overhang (px)",     "type": { "numeric": true } }
       }
     },
     "content": {
@@ -348,6 +369,7 @@
     }
   },
   "privileges": [],
+  "supportsHighlight": true,
   "supportsKeyboardFocus": true,
   "supportsLandingPage": true,
   "supportsSynchronizingFilterState": true

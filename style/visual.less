@@ -3,6 +3,7 @@
     --toggle-bg-top:        rgba(255,255,255,0.04);
     --toggle-bg-bot:        rgba(255,255,255,0.015);
     --toggle-border:        rgba(255,255,255,0.06);
+    --capsule-radius:       999px;
     --toggle-radius:        999px;
     --toggle-padding:       3px;
 
@@ -26,6 +27,19 @@
 
     --thumb-x: 0px;
     --thumb-w: 0px;
+    --tb-float-overhang:  0px;
+    --tb-thumb-clip-path: none;
+    --tb-track-line-rgb:   0, 0, 0;
+    --tb-track-line-alpha: 0.40;
+    --tb-track-line-blur:  0px;
+    --float-x: 0px;
+    --float-w: 0px;
+    --float-y: 0px;
+    --float-h: 0px;
+    --hover-float-x: 0px;
+    --hover-float-w: 0px;
+    --hover-float-y: 0px;
+    --hover-float-h: 0px;
 
     --tb-scale:        1;
     --tb-text-scale:   1;
@@ -261,10 +275,11 @@
         max-width: 100%;            /* never exceed the wrap; track scrolls if content does */
         background: linear-gradient(180deg, var(--toggle-bg-top), var(--toggle-bg-bot));
         border: 1px solid var(--toggle-border);
-        border-radius: var(--toggle-radius);
+        border-radius: var(--capsule-radius);
         box-shadow:
             inset 0 1px 0 rgba(255,255,255,0.04),
-            0 1px 0 rgba(0,0,0,0.4);
+            0  1px var(--tb-track-line-blur, 0px) rgba(var(--tb-track-line-rgb), var(--tb-track-line-alpha)),
+            0 -1px var(--tb-track-line-blur, 0px) rgba(var(--tb-track-line-rgb), var(--tb-track-line-alpha));
         isolation: isolate;
         user-select: none;
 
@@ -283,6 +298,7 @@
        work for free thanks to overflow-x: auto. */
     .tb-toggle-track {
         position: relative;
+        z-index: 1;
         display: flex;
         flex: 1 1 auto;
         align-self: stretch;        /* fill toggle's cross-axis (height in row, width in column) */
@@ -601,6 +617,196 @@
 
     .tb-sym.is-hidden, .tb-lbl.is-hidden { display: none; }
 
+    /* ── Hover in float-thumb mode: suppress button bg so the hover float div shows ── */
+    &.tb-float-thumb .tb-btn:hover:not(.is-active) {
+        background: transparent !important;
+        box-shadow:  none       !important;
+    }
+
+    /* ── Solid fill mode ─────────────────────────────────────────
+       Replaces the translucent glass gradient with an opaque flat fill
+       using the accent color. Applies to both the ::before pill thumb
+       and the .tb-thumb-float-inner float div. */
+    &.tb-thumb-solid .tb-btn:hover:not(.is-active) {
+        background: rgba(var(--btn-glow-color, var(--thumb-glow-color)), 0.32);
+        box-shadow: none;
+    }
+    &.tb-thumb-solid .tb-toggle-track::before {
+        background: rgba(var(--thumb-glow-color), 0.82);
+        border-color: rgba(var(--thumb-glow-color), 1);
+    }
+    &.tb-thumb-solid .tb-thumb-float .tb-thumb-float-inner {
+        background: rgba(var(--thumb-glow-color), 0.82);
+        border-color: rgba(var(--thumb-glow-color), 1);
+
+        &::before { display: none; }
+    }
+
+    /* ── Floating thumb div (.tb-thumb-float) ─────────────────────
+       Hidden by default. Shown only when .tb-float-thumb is active on .tb-root
+       (triggered when thumbShape=parallelogram OR thumbFloating=true).
+       Positioned absolute relative to .tb-toggle so it can overflow the track's
+       scroll boundary. Two divs: outer handles position + drop-shadow (which
+       follows clip-path outlines); inner handles gradient + optional clip-path. */
+    .tb-thumb-float {
+        display: none;
+        position: absolute;
+        top:    calc(var(--toggle-padding) - var(--tb-float-overhang, 0px));
+        bottom: calc(var(--toggle-padding) - var(--tb-float-overhang, 0px));
+        left: 0;
+        width: var(--float-w, 0px);
+        transform: translateX(var(--float-x, 0px));
+        transition:
+            transform var(--transition-duration) var(--transition-ease),
+            width     var(--transition-duration) var(--transition-ease),
+            top       var(--transition-duration) var(--transition-ease),
+            bottom    var(--transition-duration) var(--transition-ease);
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0;
+        filter:
+            drop-shadow(0 0 1px  rgba(var(--thumb-glow-color), calc(var(--thumb-ring-opacity) * 2.5)))
+            drop-shadow(0 4px var(--thumb-glow-spread) rgba(var(--thumb-glow-color), var(--thumb-bloom-opacity)));
+
+        > .tb-thumb-float-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, var(--thumb-bg-top), var(--thumb-bg-bot));
+            border: 1px solid var(--thumb-border);
+            border-radius: calc(var(--toggle-radius) - var(--toggle-padding));
+            box-shadow:
+                0 0 0 1px rgba(var(--thumb-glow-color), var(--thumb-ring-opacity)),
+                inset 0 1px 0 var(--thumb-inner-hl);
+
+            &::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(180deg, var(--thumb-inner-hl), transparent 60%);
+                border-radius: inherit;
+                pointer-events: none;
+            }
+        }
+
+        /* Parallelogram: clip-path on the inner div. Border/box-shadow would leak
+           outside the clip, so we remove them and let the outer filter:drop-shadow
+           produce the glow edge instead. */
+        &.tb-clip-shape > .tb-thumb-float-inner {
+            border-radius: 0;
+            clip-path: var(--tb-thumb-clip-path, none);
+            border: none;
+            box-shadow: none;
+        }
+    }
+
+    /* ── Hover float div ──────────────────────────────────────────────
+       Mirrors the active float at the hovered button's position.
+       Uses --hover-float-x/w (horizontal) or --hover-float-y/h (vertical)
+       set by JS mouseover. Shown at reduced opacity so it reads as a
+       preview, not the active state. */
+    .tb-thumb-float.tb-hover-float {
+        transform: translateX(var(--hover-float-x, 0px));
+        width: var(--hover-float-w, 0px);
+        z-index: 0;
+        // Fast position snap — no slow ease for mouse tracking
+        transition:
+            transform 100ms ease-out,
+            width     100ms ease-out;
+
+        > .tb-thumb-float-inner {
+            opacity: 0.45;
+        }
+    }
+    &.tb-values-vertical .tb-thumb-float.tb-hover-float {
+        top: 0;
+        bottom: auto;
+        left: calc(var(--toggle-padding) - var(--tb-float-overhang, 0px));
+        right: calc(var(--toggle-padding) - var(--tb-float-overhang, 0px));
+        width: auto;
+        height: var(--hover-float-h, 0px);
+        transform: translateY(var(--hover-float-y, 0px));
+    }
+    &.tb-float-thumb .tb-thumb-float.tb-hover-float.tb-hover-visible {
+        opacity: 0.7;
+    }
+
+    /* .tb-float-thumb mode: float div active ─────────────────────── */
+    &.tb-float-thumb {
+        /* Vertical padding creates space for the overhang.
+           overflow: visible lets the float div bleed into the padding area.
+           align-items is driven by the H/V alignment settings via JS — default
+           is now "center" so the wrap uses natural height instead of stretching
+           to fill the content box, which would clip the float overhang. */
+        padding: calc(var(--tb-float-overhang, 0px) + 2px) 0;
+        overflow: visible;
+
+        /* Must remove .tb-toggles-wrap as a scroll container so the float div
+           can overflow vertically. Setting overflow-y: visible is illegal when
+           overflow-x is already auto — CSS spec computes it as auto, clipping
+           the overhang. Setting both axes to visible is safe: multi-toggle
+           layout scrolling lives on .tb-toggles-wrap, but in float mode we
+           have at most a handful of pills; individual button scrolling lives
+           on .tb-toggle-track which keeps its own overflow-x: auto. */
+        .tb-toggles-wrap {
+            overflow: visible;
+        }
+
+        .tb-toggle {
+            overflow: visible;
+            // Original glass chrome is replaced by the narrow ::before rail.
+            background: transparent;
+            border-color: transparent;
+            box-shadow: none;
+
+            // Narrow rail: sits centered, shrinks inward by overhang on each side.
+            // Purely CSS — no JS height calculation needed.
+            &::before {
+                content: "";
+                position: absolute;
+                top:   var(--tb-float-overhang, 0px);
+                bottom: var(--tb-float-overhang, 0px);
+                left: 0;
+                right: 0;
+                background: linear-gradient(180deg, var(--toggle-bg-top), var(--toggle-bg-bot));
+                border: 1px solid var(--toggle-border);
+                border-radius: var(--capsule-radius);
+                box-shadow:
+                    inset 0 1px 0 rgba(255,255,255,0.04),
+                    0  1px var(--tb-track-line-blur, 0px) rgba(var(--tb-track-line-rgb), var(--tb-track-line-alpha)),
+                    0 -1px var(--tb-track-line-blur, 0px) rgba(var(--tb-track-line-rgb), var(--tb-track-line-alpha));
+                pointer-events: none;
+                z-index: 0;
+            }
+        }
+
+        /* Hide ::before pseudo on track — float div takes over rendering */
+        .tb-toggle-track::before {
+            display: none;
+        }
+
+        .tb-thumb-float {
+            display: block;
+        }
+        .tb-thumb-float.tb-ready {
+            opacity: 1;
+        }
+    }
+
+    /* Vertical values layout: float div slides on Y axis */
+    &.tb-values-vertical .tb-thumb-float {
+        top:    0;
+        bottom: auto;
+        left:   calc(var(--toggle-padding) - var(--tb-float-overhang, 0px));
+        right:  calc(var(--toggle-padding) - var(--tb-float-overhang, 0px));
+        width:  auto;
+        height: var(--float-h, 0px);
+        transform: translateY(var(--float-y, 0px));
+        transition:
+            transform var(--transition-duration) var(--transition-ease),
+            height    var(--transition-duration) var(--transition-ease);
+    }
+
     /* ── Landing / error states ─────────────────────────────────── */
     .tb-landing {
         text-align: center;
@@ -644,4 +850,113 @@
        180deg color gradient + 100% 50% mask-size set in CSS. */
     from { -webkit-mask-position: 0 -200%; mask-position: 0 -200%; }
     to   { -webkit-mask-position: 0  200%; mask-position: 0  200%; }
+}
+
+/* ── High-contrast mode (Windows Contrast themes / forced-colors) ──────────
+   Two branches per AppSource accessibility requirement:
+     1. Modern Windows themes — `@media (forced-colors: active)` fires
+     2. Legacy themes — host.colorPalette.isHighContrast, JS adds .tb-high-contrast
+   Both use system color keywords (Canvas / CanvasText / Highlight / etc.)
+   so the visual stays readable + interactive when the user's theme overrides
+   our custom RGB palette. */
+@media (forced-colors: active) {
+    .tb-root {
+        background: Canvas;
+        color: CanvasText;
+
+        .tb-toggle {
+            background: Canvas !important;
+            border: 1px solid CanvasText !important;
+            forced-color-adjust: none;
+        }
+        .tb-toggle::before {
+            /* The sliding thumb — make it the selection highlight */
+            background: Highlight !important;
+            border: 1px solid HighlightText !important;
+            box-shadow: none !important;
+        }
+        .tb-btn {
+            background: transparent !important;
+            color: CanvasText !important;
+        }
+        .tb-btn[aria-pressed="true"] {
+            color: HighlightText !important;
+        }
+        .tb-btn:focus-visible {
+            outline: 3px solid Highlight !important;
+            outline-offset: 2px;
+        }
+        .tb-symbol,
+        .tb-label { color: inherit !important; }
+        .tb-title { color: CanvasText !important; }
+
+        .tb-landing,
+        .tb-error {
+            background: Canvas !important;
+            color: CanvasText !important;
+            border: 1px solid CanvasText !important;
+            .tb-landing-title { color: CanvasText !important; }
+            .tb-landing-sub   { color: CanvasText !important; }
+        }
+    }
+}
+
+/* Legacy class-based fallback for older Windows High Contrast themes that
+   don't fire forced-colors media query but DO set host.colorPalette.isHighContrast.
+   Mirrors the forced-colors block using the same system color keywords. */
+.tb-root.tb-high-contrast {
+    background: ButtonFace;
+    color: ButtonText;
+
+    .tb-toggle {
+        background: ButtonFace;
+        border: 1px solid ButtonText;
+    }
+    .tb-toggle::before {
+        background: Highlight;
+        border: 1px solid HighlightText;
+        box-shadow: none;
+    }
+    .tb-btn {
+        background: transparent;
+        color: ButtonText;
+    }
+    .tb-btn[aria-pressed="true"] { color: HighlightText; }
+    .tb-btn:focus-visible {
+        outline: 3px solid Highlight;
+        outline-offset: 2px;
+    }
+    .tb-title { color: ButtonText; }
+    .tb-landing,
+    .tb-error {
+        background: ButtonFace;
+        color: ButtonText;
+        border: 1px solid ButtonText;
+        .tb-landing-title { color: ButtonText; }
+        .tb-landing-sub   { color: ButtonText; }
+    }
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────────
+   Users who set OS-level "reduce motion" should not see shimmer sweeps or
+   long thumb-slide animations. Disable the looping shimmer animations and
+   collapse transitions to instant. Layout / interactivity unchanged. */
+@media (prefers-reduced-motion: reduce) {
+    .tb-root {
+        --transition-duration: 0ms;
+
+        .tb-toggle::before,
+        .tb-btn,
+        .tb-symbol,
+        .tb-label {
+            transition: none !important;
+        }
+        /* Kill shimmer keyframe animations (used on the active button + thumb) */
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.001ms !important;
+            animation-iteration-count: 1 !important;
+        }
+    }
 }

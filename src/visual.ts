@@ -13,10 +13,11 @@ import ISelectionId = powerbi.visuals.ISelectionId;
 import DataView = powerbi.DataView;
 
 import { FormattingSettingsService, formattingSettings } from "powerbi-visuals-utils-formattingmodel";
+import { valueFormatter } from "powerbi-visuals-utils-formattingutils";
 import { ToggleFormattingModel, clr, hexToRgbTriplet } from "./settings";
 
 // Lightweight diagnostic logging — set to true in dev, false for release
-const TB_DEBUG = true;
+const TB_DEBUG = false;
 const MAX_TOGGLES = 5;
 let _tbInstanceCounter = 0;
 
@@ -63,10 +64,12 @@ interface ToggleState {
     lastUpstreamKey: string;
 
     // DOM refs (per toggle)
-    blockEl:  HTMLDivElement | null;
-    titleEl:  HTMLDivElement | null;
-    wrapEl:   HTMLDivElement | null;
-    toggleEl: HTMLDivElement | null;
+    blockEl:      HTMLDivElement | null;
+    titleEl:      HTMLDivElement | null;
+    wrapEl:       HTMLDivElement | null;
+    toggleEl:     HTMLDivElement | null;
+    thumbFloatEl: HTMLDivElement | null;
+    hoverFloatEl: HTMLDivElement | null;
     /** Inner scroll track inside .tb-toggle. Hosts the thumb (::before) and the
      *  buttons. When the buttons' total width exceeds the toggle's available
      *  width, the track scrolls horizontally — scrollbar hidden, edges fade
@@ -145,9 +148,20 @@ export class Visual implements IVisual {
 
     public update(options: VisualUpdateOptions): void {
         this.host.eventService.renderingStarted(options);
+        let renderFailed = false;
         try {
             this.viewportW = options.viewport?.width  || 0;
             this.viewportH = options.viewport?.height || 0;
+
+            // ── Legacy high-contrast detection ──────────────────────────────
+            // Modern Windows themes fire `@media (forced-colors: active)` and
+            // are handled in CSS. Older legacy themes set `isHighContrast` on
+            // the colorPalette without firing the media query — toggle a class
+            // so LESS can fall back. Both branches must be wired (CLAUDE.md
+            // appsource-readiness §critical-rule-5).
+            const isHC = !!(this.host as { colorPalette?: { isHighContrast?: boolean } })
+                .colorPalette?.isHighContrast;
+            this.root.classList.toggle("tb-high-contrast", isHC);
             // Single dataViewMapping; the bound fields live in dv.categorical.categories[].
             // Fields must be from the same table or related tables (PBI requires a relationship).
             const dv: DataView | undefined = options.dataViews?.[0];
@@ -220,6 +234,9 @@ export class Visual implements IVisual {
                 syncDropdown(this.fmtSettings.orientation.verticalAlign,   "orientation", "verticalAlign");
                 syncDropdown(this.fmtSettings.orientation.horizontalAlign, "orientation", "horizontalAlign");
                 syncDropdown(this.fmtSettings.orientation.valuesLayout,    "orientation", "valuesLayout");
+                syncDropdown(this.fmtSettings.thumbStyle.thumbFillStyle, "thumbStyle", "thumbFillStyle");
+                syncDropdown(this.fmtSettings.thumbStyle.thumbShape,     "thumbStyle", "thumbShape");
+                syncDropdown(this.fmtSettings.thumbStyle.paraAngle,      "thumbStyle", "paraAngle");
 
                 // Cache metadata snapshot for resolve helpers
                 this.currentDvMeta = settingsDv.metadata?.objects as Record<string, Record<string, unknown> | undefined> | undefined;
@@ -360,9 +377,12 @@ export class Visual implements IVisual {
             }
             this.applyLayout();
         } catch (e) {
-            console.error("[ToggleButton] update error:", e);
+            renderFailed = true;
+            // eslint-disable-next-line no-console
+            console.error("[HaloSlicer] update error:", e);
+            this.host.eventService.renderingFailed(options, String(e));
         } finally {
-            this.host.eventService.renderingFinished(options);
+            if (!renderFailed) this.host.eventService.renderingFinished(options);
         }
     }
 
@@ -597,7 +617,7 @@ export class Visual implements IVisual {
             lastDriverVal: null,
             lastSortKey: "",
             lastUpstreamKey: "",
-            blockEl: null, titleEl: null, wrapEl: null, toggleEl: null, trackEl: null,
+            blockEl: null, titleEl: null, wrapEl: null, toggleEl: null, thumbFloatEl: null, hoverFloatEl: null, trackEl: null,
             btnEls: [], symEls: [], lblEls: [],
             resizeObs: null
         };
@@ -670,10 +690,29 @@ export class Visual implements IVisual {
         // (1 = Asc, 2 = Desc) when the author has set a "sort by column" rule on this
         // field. Cross-product reshuffles don't flip this, so it's a clean signal that
         // a real sort change happened — used below to invalidate the cached A/B/C order.
-        const src = cat.source as { sortOrder?: number } | undefined;
+        const src = cat.source as { sortOrder?: number; format?: string } | undefined;
         const sortKey = `${src?.sortOrder ?? "none"}`;
         const sortChanged = sortKey !== tog.lastSortKey;
         tog.lastSortKey = sortKey;
+
+        // ── Format string handling (AppSource compliance) ──────────────────
+        // Honor the column's format string (e.g. "$#,0.00", "0.00%", "MMMM yyyy")
+        // for the visible button label. The `value` key stays as raw String(raw)
+        // so selection/persistence/cascade matching remains stable across format
+        // edits. Format edits become observable on the next update because
+        // applyLayout's syncButtonCount path patches lbl.textContent from
+        // item.display every render. Include format in lastSortKey-ish trigger
+        // is unnecessary — labels are patched, not structural.
+        const colFormat: string | undefined = src?.format;
+        const fmtDisplay = (raw: powerbi.PrimitiveValue): string => {
+            if (raw == null) return "(blank)";
+            if (colFormat) {
+                try {
+                    return valueFormatter.create({ format: colFormat }).format(raw);
+                } catch { /* fall through to raw */ }
+            }
+            return String(raw);
+        };
 
         // Collect distinct values from cat.values, masked by upstream toggle selections
         // (slicer cascade). Diagnostic: log entry state + final distinct set so a "stops
@@ -823,15 +862,16 @@ export class Visual implements IVisual {
                     const sid = this.host.createSelectionIdBuilder()
                         .withCategory(cat, d!.idx)
                         .createSelectionId();
-                    return { value: cv, display: cv, selectionId: sid, rowIdx: d!.idx };
+                    // value = stable raw key (matching), display = format-aware label.
+                    return { value: cv, display: fmtDisplay(d!.raw), selectionId: sid, rowIdx: d!.idx };
                 });
             } else {
                 tog.items = distinct.map((d) => {
                     const sid = this.host.createSelectionIdBuilder()
                         .withCategory(cat, d.idx)
                         .createSelectionId();
-                    const display = d.raw == null ? "(blank)" : String(d.raw);
-                    return { value: display, display, selectionId: sid, rowIdx: d.idx };
+                    const valueKey = d.raw == null ? "(blank)" : String(d.raw);
+                    return { value: valueKey, display: fmtDisplay(d.raw), selectionId: sid, rowIdx: d.idx };
                 });
                 tog.cachedItems = tog.items;
                 // DELIBERATELY do NOT reset hasRestoredSelection here. The "set
@@ -929,11 +969,12 @@ export class Visual implements IVisual {
             // Genuine single-value field — render as a single-button toggle.
             // Click toggles between selected (filter active) and cleared (null).
             const v = distinct[0];
-            const display = v.raw == null ? "(blank)" : String(v.raw);
-            const cachedSame = tog.cachedItems.length === 1 && tog.cachedItems[0].value === display;
+            const valueKey = v.raw == null ? "(blank)" : String(v.raw);
+            const display = fmtDisplay(v.raw);
+            const cachedSame = tog.cachedItems.length === 1 && tog.cachedItems[0].value === valueKey;
 
             tog.items = [{
-                value: display,
+                value: valueKey,
                 display,
                 selectionId: this.host.createSelectionIdBuilder().withCategory(cat, v.idx).createSelectionId(),
                 rowIdx: v.idx
@@ -953,22 +994,22 @@ export class Visual implements IVisual {
                 if (persistedArr && persistedArr.length === 1 && persistedArr[0] === "" && !force) {
                     this.clearSelection(tog);
                     this.log(`  parseToggle(${tog.queryName}): first bind (n=1) — restored cleared`);
-                } else if (persistedArr && persistedArr.indexOf(display) >= 0) {
-                    this.setSelection(tog, [display]);
+                } else if (persistedArr && persistedArr.indexOf(valueKey) >= 0) {
+                    this.setSelection(tog, [valueKey]);
                     this.log(`  parseToggle(${tog.queryName}): first bind (n=1) — restored from persisted=${display}`);
                 } else {
                     // Default to selected: a single-value field's natural state is "filter on".
-                    this.setSelection(tog, [display]);
+                    this.setSelection(tog, [valueKey]);
                     this.log(`  parseToggle(${tog.queryName}): first bind (n=1) — default selected=${display}${force ? " (Force ON, ignoring \"\" sentinel)" : ""}`);
                 }
-            } else if (tog.selectedValue != null && tog.selectedValue !== display) {
+            } else if (tog.selectedValue != null && tog.selectedValue !== valueKey) {
                 // Cascade-reset (n=1): user had a previous selection that's no
                 // longer in the filtered context. Clear instead of auto-snapping
                 // to the (now lone) remaining value — auto-selecting on external
                 // filter is the wrong UX. Force Selection is the only override.
                 const force = this.resolveBool("selection", "forceSelection", tog.queryName, false);
                 if (force) {
-                    this.setSelection(tog, [display]);
+                    this.setSelection(tog, [valueKey]);
                     this.log(`  parseToggle(${tog.queryName}): cascade-reset (n=1, Force ON) → ${display}`);
                 } else {
                     this.clearSelection(tog);
@@ -977,7 +1018,7 @@ export class Visual implements IVisual {
             } else if (tog.selectedSet.size === 0 &&
                 this.resolveBool("selection", "forceSelection", tog.queryName, false)) {
                 // Force-Selection retroactivity (n=1).
-                this.setSelection(tog, [display]);
+                this.setSelection(tog, [valueKey]);
                 this.log(`  parseToggle(${tog.queryName}): force-reactivate (n=1) → ${tog.selectedValue}`);
             } else {
                 this.log(`  parseToggle(${tog.queryName}): preserve selectedValue=${tog.selectedValue} (n=1)`);
@@ -1181,7 +1222,8 @@ export class Visual implements IVisual {
             this.log(`  applyJsonFilter OK`);
         } catch (e) {
             this.log(`  applyJsonFilter THREW: ${(e as Error)?.message || e}`);
-            console.error("[ToggleButton] applyJsonFilter error:", e);
+            // eslint-disable-next-line no-console
+            console.error("[HaloSlicer] applyJsonFilter error:", e);
         }
     }
 
@@ -1331,7 +1373,7 @@ export class Visual implements IVisual {
         box.className = "tb-landing";
         const title = document.createElement("div");
         title.className = "tb-landing-title";
-        title.textContent = "Toggle Button";
+        title.textContent = "Halo Slicer";
         const sub = document.createElement("div");
         sub.className = "tb-landing-sub";
         sub.textContent = "Bind 1–5 fields. Each toggle renders one button per distinct value (no fixed upper limit, capped by Power BI's data reduction).";
@@ -1481,6 +1523,25 @@ export class Visual implements IVisual {
         const track = document.createElement("div");
         track.className = "tb-toggle-track";
         tog.trackEl = track;
+
+        // Float div — shown when shape=parallelogram OR floating=ON.
+        const thumbFloatDiv = document.createElement("div");
+        thumbFloatDiv.className = "tb-thumb-float";
+        const thumbFloatInner = document.createElement("div");
+        thumbFloatInner.className = "tb-thumb-float-inner";
+        thumbFloatDiv.appendChild(thumbFloatInner);
+        toggle.appendChild(thumbFloatDiv);
+        tog.thumbFloatEl = thumbFloatDiv;
+
+        // Hover float div — mirrors the active float at the hovered button's position.
+        const hoverFloatDiv = document.createElement("div");
+        hoverFloatDiv.className = "tb-thumb-float tb-hover-float";
+        const hoverFloatInner = document.createElement("div");
+        hoverFloatInner.className = "tb-thumb-float-inner";
+        hoverFloatDiv.appendChild(hoverFloatInner);
+        toggle.appendChild(hoverFloatDiv);
+        tog.hoverFloatEl = hoverFloatDiv;
+
         toggle.appendChild(track);
 
         tog.btnEls = [];
@@ -1527,6 +1588,42 @@ export class Visual implements IVisual {
         const layout = (this.fmtSettings.orientation.valuesLayout.value as { value?: string })?.value || "horizontal";
         const axis = layout === "vertical" ? "y" : "x";
         this.attachScrollInteractions(tog.trackEl, axis, `track[${tog.queryName}]`);
+
+        // When the track scrolls, float divs need recompute.
+        tog.trackEl.addEventListener("scroll", () => {
+            this.positionThumb(tog);
+        }, { passive: true });
+
+        // Hover float: position at the hovered inactive button.
+        tog.trackEl.addEventListener("mouseover", (e: MouseEvent) => {
+            if (!tog.hoverFloatEl || !tog.toggleEl) return;
+            const btn = (e.target as Element).closest(".tb-btn") as HTMLElement | null;
+            if (!btn || btn.classList.contains("is-active") || btn.classList.contains("multi-active")) {
+                tog.hoverFloatEl.classList.remove("tb-hover-visible");
+                return;
+            }
+            const padNum = parseFloat(
+                tog.trackEl!.style.getPropertyValue("--toggle-padding") ||
+                getComputedStyle(tog.trackEl!).getPropertyValue("--toggle-padding")
+            ) || 3;
+            const layout = (this.fmtSettings.orientation.valuesLayout.value as { value?: string })?.value || "horizontal";
+            if (layout === "vertical") {
+                const fy = btn.offsetTop - padNum - (tog.trackEl!.scrollTop || 0);
+                const fh = btn.offsetHeight;
+                tog.toggleEl.style.setProperty("--hover-float-y", fy + "px");
+                tog.toggleEl.style.setProperty("--hover-float-h", fh + "px");
+            } else {
+                const fx = btn.offsetLeft - padNum - (tog.trackEl!.scrollLeft || 0);
+                const fw = btn.offsetWidth;
+                tog.toggleEl.style.setProperty("--hover-float-x", fx + "px");
+                tog.toggleEl.style.setProperty("--hover-float-w", fw + "px");
+            }
+            tog.hoverFloatEl.classList.add("tb-hover-visible");
+        }, { passive: true });
+
+        tog.trackEl.addEventListener("mouseleave", () => {
+            tog.hoverFloatEl?.classList.remove("tb-hover-visible");
+        }, { passive: true });
     }
 
     /** Generic scroll-interaction wiring for any horizontally OR vertically
@@ -1782,6 +1879,7 @@ export class Visual implements IVisual {
         // paints each selected button's own fill via .multi-active instead.
         if (tog.selectedValue == null || tog.selectedSet.size === 0 || tog.selectedSet.size > 1) {
             track.classList.remove("tb-ready");
+            tog.thumbFloatEl?.classList.remove("tb-ready");
             return;
         }
         const activeIdx = tog.items.findIndex(it => it.value === tog.selectedValue);
@@ -1799,11 +1897,27 @@ export class Visual implements IVisual {
             const h = active.offsetHeight + 6;
             track.style.setProperty("--thumb-y", y + "px");
             track.style.setProperty("--thumb-h", h + "px");
+            // Float div — scroll-corrected Y position relative to .tb-toggle
+            if (tog.thumbFloatEl && tog.toggleEl) {
+                const fy = active.offsetTop - padNum - (track.scrollTop || 0);
+                const fh = active.offsetHeight + 6;
+                tog.toggleEl.style.setProperty("--float-y", fy + "px");
+                tog.toggleEl.style.setProperty("--float-h", fh + "px");
+                tog.thumbFloatEl.classList.add("tb-ready");
+            }
         } else {
             const x = active.offsetLeft - padNum;
             const w = active.offsetWidth + 6;
             track.style.setProperty("--thumb-x", x + "px");
             track.style.setProperty("--thumb-w", w + "px");
+            // Float div — scroll-corrected X position relative to .tb-toggle
+            if (tog.thumbFloatEl && tog.toggleEl) {
+                const fx = active.offsetLeft - padNum - (track.scrollLeft || 0);
+                const fw = active.offsetWidth + 6;
+                tog.toggleEl.style.setProperty("--float-x", fx + "px");
+                tog.toggleEl.style.setProperty("--float-w", fw + "px");
+                tog.thumbFloatEl.classList.add("tb-ready");
+            }
         }
         track.classList.add("tb-ready");
     }
@@ -1920,6 +2034,9 @@ export class Visual implements IVisual {
                     this.togglesWrapEl.style.justifyContent = mainFromVal(h, mapX);
                     this.togglesWrapEl.style.alignItems     = mapY[v] || "stretch";
                 }
+                // Mirror the cross-axis alignment to the root so float-thumb overhang
+                // is not clipped when the wrap is stretched to fill the root height.
+                this.root.style.alignItems = this.togglesWrapEl.style.alignItems;
             }
         }
 
@@ -1995,6 +2112,13 @@ export class Visual implements IVisual {
                 if (tt.show) t.titleEl.textContent = tt.text;
             }
 
+            // 4. ARIA label on the toggle group — describes the bound field for
+            //    screen readers. Patched here (not at construction) so rebinding
+            //    a different field updates the announcement without a renderAll.
+            if (t.toggleEl) {
+                t.toggleEl.setAttribute("aria-label", `${t.columnDisplayName} slicer`);
+            }
+
             // 4. Per-block font-size CSS vars (overrides root-level vars for this block only)
             const labelFs  = Math.max(6, Math.min(72, c.labelFontSize  || 12));
             const symbolFs = Math.max(6, Math.min(72, c.symbolFontSize || 12));
@@ -2012,23 +2136,65 @@ export class Visual implements IVisual {
         const measuredHeight = refWrapForRadius ? refWrapForRadius.clientHeight : 0;
         const fallbackHeight = isFit ? REFERENCE_H : scaleVal * REFERENCE_H;
         const naturalHeight = measuredHeight > 0 ? measuredHeight : fallbackHeight;
-        const roundnessPct = Math.max(0, Math.min(100, Number(s.capsule.cornerRadius.value) || 0));
-        // At 100%, output a large fixed radius — CSS clamps border-radius to half the
-        // smaller dimension, so 9999px renders a perfect pill at any actual height.
-        const radius = roundnessPct >= 100
-            ? 9999
-            : (roundnessPct / 100) * (naturalHeight / 2);
+        const trackRoundnessPct = Math.max(0, Math.min(100, Number(s.trackFill.cornerRadius.value) || 0));
+        const capsuleRadiusPx   = Math.max(0, Number(s.capsule.trackRadius.value) || 0);
+        const trackRadius   = trackRoundnessPct >= 100 ? 9999 : (trackRoundnessPct / 100) * (naturalHeight / 2);
+        const capsuleRadius = capsuleRadiusPx > 0 ? capsuleRadiusPx : trackRadius;
         const rawPad  = Number(s.capsule.thumbPadding.value);
         const pad = Math.max(0, isFinite(rawPad) ? rawPad : 3);
-        root.style.setProperty("--toggle-radius", radius + "px");
+        root.style.setProperty("--capsule-radius", capsuleRadius + "px");
+        root.style.setProperty("--toggle-radius", trackRadius + "px");
         root.style.setProperty("--toggle-padding", pad + "px");
 
-        const topα    = Math.max(0, Math.min(1000, Number(s.capsule.trackBgTopAlpha.value) || 0)) / 1000;
-        const botα    = Math.max(0, Math.min(1000, Number(s.capsule.trackBgBotAlpha.value) || 0)) / 1000;
-        const borderα = Math.max(0, Math.min(1000, Number(s.capsule.trackBorderAlpha.value) || 0)) / 1000;
-        root.style.setProperty("--toggle-bg-top", `rgba(255,255,255,${topα})`);
-        root.style.setProperty("--toggle-bg-bot", `rgba(255,255,255,${botα})`);
+        const bgRgb   = hexToRgbTriplet(clr(s.trackFill.trackBgColor, "#FFFFFF"), "255, 255, 255");
+        const topα    = Math.max(0, Math.min(1000, Number(s.trackFill.trackBgTopAlpha.value) || 0)) / 1000;
+        const botα    = Math.max(0, Math.min(1000, Number(s.trackFill.trackBgBotAlpha.value) || 0)) / 1000;
+        const borderα = Math.max(0, Math.min(1000, Number(s.trackFill.trackBorderAlpha.value) || 0)) / 1000;
+        root.style.setProperty("--toggle-bg-top", `rgba(${bgRgb},${topα})`);
+        root.style.setProperty("--toggle-bg-bot", `rgba(${bgRgb},${botα})`);
         root.style.setProperty("--toggle-border", `rgba(255,255,255,${borderα})`);
+
+        // ── Track Line ────────────────────────────────────────────────
+        const lineHex   = clr(s.trackFill.trackLineColor, "#000000");
+        const lineAlpha = Math.max(0, Math.min(100, Number(s.trackFill.trackLineAlpha.value) || 40)) / 100;
+        const lineBlur  = Math.max(0, Math.min(20,  Number(s.trackFill.trackLineBlur.value)  || 0));
+        root.style.setProperty("--tb-track-line-rgb",   hexToRgbTriplet(lineHex, "0, 0, 0"));
+        root.style.setProperty("--tb-track-line-alpha",  String(lineAlpha));
+        root.style.setProperty("--tb-track-line-blur",   lineBlur + "px");
+
+        // ── Thumb Fill Style ───────────────────────────────────────────
+        const thumbFillStyle = (s.thumbStyle.thumbFillStyle.value as { value?: string })?.value || "glass";
+        root.classList.toggle("tb-thumb-solid", thumbFillStyle === "solid");
+
+        // ── Thumb Shape + Floating Thumb ───────────────────────────────
+        const thumbShape    = (s.thumbStyle.thumbShape.value   as { value?: string })?.value || "pill";
+        const paraAngle     = (s.thumbStyle.paraAngle.value    as { value?: string })?.value || "right";
+        const paraSkew      = Math.max(4, Math.min(25, Number(s.thumbStyle.paraSkew.value)    || 10));
+        const isParallelogram = thumbShape === "parallelogram";
+        const isFloating    = s.thumbStyle.thumbFloating.value === true;
+        const overhang      = isFloating ? Math.max(0, Math.min(16, Number(s.thumbStyle.thumbOverhang.value) || 6)) : 0;
+
+        let clipPath = "none";
+        if (isParallelogram) {
+            const sk = paraSkew;
+            clipPath = paraAngle === "right"
+                ? `polygon(${sk}% 0%, 100% 0%, ${100 - sk}% 100%, 0% 100%)`
+                : `polygon(0% 0%, ${100 - sk}% 0%, 100% 100%, ${sk}% 100%)`;
+        }
+
+        s.thumbStyle.paraAngle.visible     = isParallelogram;
+        s.thumbStyle.paraSkew.visible      = isParallelogram;
+        s.thumbStyle.thumbOverhang.visible = isFloating;
+
+        const useFloat = isParallelogram || isFloating;
+        root.classList.toggle("tb-float-thumb", useFloat);
+        root.style.setProperty("--tb-float-overhang", overhang + "px");
+        root.style.setProperty("--tb-thumb-clip-path", clipPath);
+
+        for (const t of this.toggles) {
+            t.thumbFloatEl?.classList.toggle("tb-clip-shape", isParallelogram);
+            t.hoverFloatEl?.classList.toggle("tb-clip-shape", isParallelogram);
+        }
 
         // ── Per-toggle Thumb + Text overrides (CSS vars on each .tb-block)
         for (const t of this.toggles) {

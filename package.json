@@ -1,7 +1,7 @@
 {
-  "name": "toggle-button",
+  "name": "halo-slicer",
   "version": "1.0.0",
-  "description": "Toggle Button — 2-value slicer for Power BI",
+  "description": "Halo Slicer — a glass-pill slicer for Power BI with sliding thumb, per-value glow, and animated shimmer. Bind 1–5 fields; cross-filters the report like a native slicer.",
   "main": "src/visual.ts",
   "scripts": {
     "pbiviz": "pbiviz",
@@ -12,7 +12,8 @@
   "dependencies": {
     "core-js": "^3.31.0",
     "powerbi-visuals-api": "~5.11.0",
-    "powerbi-visuals-utils-formattingmodel": "^6.0.4"
+    "powerbi-visuals-utils-formattingmodel": "^6.0.4",
+    "powerbi-visuals-utils-formattingutils": "^6.1.1"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^5.62.0",

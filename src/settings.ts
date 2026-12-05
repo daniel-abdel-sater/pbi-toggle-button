@@ -149,39 +149,129 @@ class SizingCard extends FormattingSettingsCard {
     slices: formattingSettings.Slice[] = [this.sizeMode, this.size, this.equalWidth];
 }
 
-// ── Capsule (track shape + surface) ─────────────────────────────────
+// ── Capsule Shape ────────────────────────────────────────────────────
 class CapsuleCard extends FormattingSettingsCard {
-    cornerRadius = new formattingSettings.NumUpDown({
-        name: "cornerRadius", displayName: "Roundness (%)",
-        description: "Corner roundness as a percentage of the toggle's height. 0 = sharp square; 50 = half-rounded; 100 = full pill (default). Every step now produces a visible change because the value scales with the actual toggle height.",
-        value: 100
+    trackRadius = new formattingSettings.NumUpDown({
+        name: "trackRadius", displayName: "Capsule Radius (px)",
+        description: "Corner radius of the outer capsule shell in pixels. 0 = follows Track Radius.",
+        value: 0
     });
     thumbPadding = new formattingSettings.NumUpDown({
         name: "thumbPadding", displayName: "Track Padding (px)",
-        description: "Gap between the thumb and the track edges. 0 = thumb fills the track edge-to-edge; higher values produce a thinner thumb floating inside a larger capsule.",
+        description: "Gap between the thumb and the track edges.",
         value: 3
-    });
-    trackBgTopAlpha = new formattingSettings.NumUpDown({
-        name: "trackBgTopAlpha", displayName: "Track Top α (×1000)",
-        description: "Top of the track's vertical gradient. White at this opacity divided by 1000. Default 40 = rgba(255,255,255,0.040). Higher = brighter top edge.",
-        value: 40
-    });
-    trackBgBotAlpha = new formattingSettings.NumUpDown({
-        name: "trackBgBotAlpha", displayName: "Track Bottom α (×1000)",
-        description: "Bottom of the gradient. Default 15 = rgba(255,255,255,0.015). Together with the top alpha this creates the subtle top-to-bottom curve illusion.",
-        value: 15
-    });
-    trackBorderAlpha = new formattingSettings.NumUpDown({
-        name: "trackBorderAlpha", displayName: "Track Border α (×1000)",
-        description: "1px outline around the capsule. White at this opacity / 1000. Default 60 = rgba(255,255,255,0.060). Defines the capsule's edge against the report background.",
-        value: 60
     });
 
     name: string = "capsule";
     displayName: string = "Capsule";
     slices: formattingSettings.Slice[] = [
-        this.cornerRadius, this.thumbPadding,
-        this.trackBgTopAlpha, this.trackBgBotAlpha, this.trackBorderAlpha
+        this.trackRadius, this.thumbPadding
+    ];
+}
+
+// ── Track Fill ───────────────────────────────────────────────────────
+class TrackFillCard extends FormattingSettingsCard {
+    cornerRadius = new formattingSettings.NumUpDown({
+        name: "cornerRadius", displayName: "Track Radius (%)",
+        description: "Corner roundness of the inner track as a % of the track height. 0 = sharp; 100 = full pill.",
+        value: 100
+    });
+    trackBgColor = new formattingSettings.ColorPicker({
+        name: "trackBgColor", displayName: "Background Color",
+        description: "Base color of the track gradient. Top/Bottom α sliders control how much shows at each end.",
+        value: { value: "#FFFFFF" }
+    });
+    trackBgTopAlpha = new formattingSettings.NumUpDown({
+        name: "trackBgTopAlpha", displayName: "Background Top α (×1000)",
+        description: "Gradient top opacity / 1000. Default 40 = 0.040.",
+        value: 40
+    });
+    trackBgBotAlpha = new formattingSettings.NumUpDown({
+        name: "trackBgBotAlpha", displayName: "Background Bottom α (×1000)",
+        description: "Gradient bottom opacity / 1000. Default 15 = 0.015.",
+        value: 15
+    });
+    trackBorderAlpha = new formattingSettings.NumUpDown({
+        name: "trackBorderAlpha", displayName: "Border α (×1000)",
+        description: "Opacity of the 1px outline around the capsule / 1000. Default 60 = 0.060.",
+        value: 60
+    });
+    trackLineColor = new formattingSettings.ColorPicker({
+        name: "trackLineColor", displayName: "Edge Line Color",
+        description: "Color of the 1px lines above and below the capsule.",
+        value: { value: "#000000" }
+    });
+    trackLineAlpha = new formattingSettings.NumUpDown({
+        name: "trackLineAlpha", displayName: "Edge Line α (×100)",
+        description: "Opacity of the edge lines / 100. Default 40 = 0.40.",
+        value: 40
+    });
+    trackLineBlur = new formattingSettings.NumUpDown({
+        name: "trackLineBlur", displayName: "Edge Line Blur (px)",
+        description: "Blur radius of the edge lines. 0 = sharp; higher = soft glow.",
+        value: 0
+    });
+
+    name: string = "trackFill";
+    displayName: string = "Track Fill";
+    slices: formattingSettings.Slice[] = [
+        this.cornerRadius,
+        this.trackBgColor, this.trackBgTopAlpha, this.trackBgBotAlpha, this.trackBorderAlpha,
+        this.trackLineColor, this.trackLineAlpha, this.trackLineBlur
+    ];
+}
+
+// ── Thumb Style ──────────────────────────────────────────────────────
+class ThumbStyleCard extends FormattingSettingsCard {
+    thumbFillStyle = new formattingSettings.ItemDropdown({
+        name: "thumbFillStyle", displayName: "Fill Style",
+        description: "Glass: translucent gradient fill. Solid: opaque flat fill using the accent color.",
+        value: { value: "glass", displayName: "Glass" },
+        items: [
+            { value: "glass",  displayName: "Glass" },
+            { value: "solid",  displayName: "Solid" }
+        ]
+    });
+    thumbShape = new formattingSettings.ItemDropdown({
+        name: "thumbShape", displayName: "Shape",
+        description: "Pill: rounded. Parallelogram: slanted thumb — configure angle and skew below.",
+        value: { value: "pill", displayName: "Pill" },
+        items: [
+            { value: "pill",          displayName: "Pill" },
+            { value: "parallelogram", displayName: "Parallelogram" }
+        ]
+    });
+    paraAngle = new formattingSettings.ItemDropdown({
+        name: "paraAngle", displayName: "Angle Direction",
+        description: "Right (/) leans forward; Left (\\) leans backward.",
+        value: { value: "right", displayName: "Right (/)" },
+        items: [
+            { value: "right", displayName: "Right (/)" },
+            { value: "left",  displayName: "Left (\\)" }
+        ]
+    });
+    paraSkew = new formattingSettings.NumUpDown({
+        name: "paraSkew", displayName: "Skew Amount (%)",
+        description: "How much the parallelogram slants as a % of its height. 8–12 = natural; 20+ = extreme.",
+        value: 10
+    });
+    thumbFloating = new formattingSettings.ToggleSwitch({
+        name: "thumbFloating", displayName: "Floating Thumb",
+        description: "When ON, the active thumb extends beyond the capsule edges, appearing elevated above the track.",
+        value: false
+    });
+    thumbOverhang = new formattingSettings.NumUpDown({
+        name: "thumbOverhang", displayName: "Overhang (px)",
+        description: "How far the floating thumb extends above and below the capsule. Typical: 4–10px.",
+        value: 6
+    });
+
+    name: string = "thumbStyle";
+    displayName: string = "Thumb Style";
+    slices: formattingSettings.Slice[] = [
+        this.thumbFillStyle,
+        this.thumbShape, this.paraAngle, this.paraSkew,
+        this.thumbFloating, this.thumbOverhang
     ];
 }
 
@@ -596,7 +686,7 @@ class OrientationCard extends FormattingSettingsCard {
     verticalAlign = new formattingSettings.ItemDropdown({
         name: "verticalAlign", displayName: "Vertical Alignment",
         description: "Position toggles on the vertical axis. Stretch (default) makes each toggle fill the available height. Top/Center/Bottom uses each toggle's natural height — useful in horizontal layouts when you don't want all toggles to share the tallest height.",
-        value: { value: "stretch", displayName: "Stretch" },
+        value: { value: "center", displayName: "Center" },
         items: [
             { value: "stretch", displayName: "Stretch" },
             { value: "top",     displayName: "Top" },
@@ -606,8 +696,8 @@ class OrientationCard extends FormattingSettingsCard {
     });
     horizontalAlign = new formattingSettings.ItemDropdown({
         name: "horizontalAlign", displayName: "Horizontal Alignment",
-        description: "Position toggles on the horizontal axis. Stretch (default) makes each toggle fill the available width. Left/Center/Right uses each toggle's natural width — useful in vertical layouts when you don't want all toggles to share the widest width.",
-        value: { value: "stretch", displayName: "Stretch" },
+        description: "Position toggles on the horizontal axis. Stretch makes each toggle fill the available width. Left/Center/Right uses each toggle's natural width — useful in vertical layouts when you don't want all toggles to share the widest width.",
+        value: { value: "center", displayName: "Center" },
         items: [
             { value: "stretch", displayName: "Stretch" },
             { value: "left",    displayName: "Left" },
@@ -732,6 +822,8 @@ export class ToggleFormattingModel extends FormattingSettingsModel {
     title       = new TitleCard();
     sizing      = new SizingCard();
     capsule     = new CapsuleCard();
+    trackFill   = new TrackFillCard();
+    thumbStyle  = new ThumbStyleCard();
     content     = new ContentCard();
     text        = new TextCard();
     thumb       = new ThumbCard();
@@ -740,7 +832,8 @@ export class ToggleFormattingModel extends FormattingSettingsModel {
     spacing     = new SpacingCard();
     selection   = new SelectionModeCard();
     cards: formattingSettings.Cards[] = [
-        this.title, this.sizing, this.capsule, this.content, this.text, this.thumb,
+        this.title, this.sizing, this.capsule, this.trackFill, this.thumbStyle,
+        this.content, this.text, this.thumb,
         this.animation, this.orientation, this.spacing, this.selection
     ];
 }
