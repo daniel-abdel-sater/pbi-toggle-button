@@ -1,5 +1,7 @@
 # Glass Slicer — Project Knowledge File
 
+> Patterns folder: see claude-patterns/
+
 **Created:** 2026-04-24 (originally "Toggle Button"; renamed to "Glass Slicer" 2026-04-29 after the scope expanded from a 2-value A/B toggle to a full data-driven multi-field slicer with shimmer/animation/FX)
 **Type:** Power BI custom visual
 **Tech stack:** TypeScript 4.9, pbiviz 5.4, powerbi-visuals-api 5.11, powerbi-visuals-utils-formattingmodel 6.x, LESS
@@ -157,3 +159,9 @@ if (hasUpstream && !upstreamChanged && n === tog.cachedItems.length - 1 && tog.c
 **Diagnostic value:** the comprehensive update() log (`cat[i] len=N`, `HIGHLIGHTS present/NONE`, `general.filter` state) instantly localized the bug to the cache layer. Without it we'd have chased filter format, highlight mode, etc. Keep the logs; gate via `TB_DEBUG` for release.
 
 ---
+
+## Lesson Index
+<!-- Open claude-patterns/[file] only for matching rows. Older lessons are still inline above (not yet migrated). -->
+| ID | Topic | File | Relevant when... |
+|----|-------|------|-----------------|
+| L1 | [PBI] Theme wildcard values: sanitizeSettings after populate (parent §3.9) | claude-patterns/theme-wildcard-sanitize.md | Adding/changing a dropdown or number setting; touching populate / §11.0c syncDropdown; a report theme breaks the visual |
