@@ -4,7 +4,7 @@
     "displayName": "Halo Slicer",
     "guid": "toggleButtonDA2604241000A1B2",
     "visualClassName": "Visual",
-    "version": "1.0.1.0",
+    "version": "1.0.2.0",
     "description": "A glass-pill slicer with sliding thumb, per-value glow, and animated shimmer. Bind 1–5 fields — each renders its own pill with single or multi-select. Cross-filters the report like a native slicer; supports conditional formatting (FX) on every color, drag-to-scroll, and vertical or horizontal value layouts.",
     "supportUrl": "mailto:support@danbistudio.com",
     "gitHubUrl": "https://github.com/daniel-abdel-sater/pbi-toggle-button.git"

@@ -4,7 +4,7 @@
       "displayName": "Field",
       "name": "field",
       "kind": "Grouping",
-      "description": "Up to 5 columns. Each column produces its own toggle — one segment per distinct value (Power BI's data reduction caps the count at top 10 by default). Fields must be from the same table or related tables (Power BI requires a relationship to evaluate multiple bound columns in a single visual)."
+      "description": "Up to 5 columns. Each column produces its own toggle — one segment per distinct value (Power BI's data reduction caps the count at the top 30,000). Fields must be from the same table or related tables (Power BI requires a relationship to evaluate multiple bound columns in a single visual)."
     },
     {
       "displayName": "Default Selection (optional)",
