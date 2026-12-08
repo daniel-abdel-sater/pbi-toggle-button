@@ -19,6 +19,8 @@
   - [Fields Label](#fields-label)
   - [Sizing](#sizing)
   - [Capsule](#capsule)
+  - [Track Fill](#track-fill)
+  - [Thumb Style](#thumb-style)
   - [Content](#content)
   - [Text](#text)
   - [Thumb](#thumb)
@@ -188,13 +190,13 @@ Open **Animation → Shimmer Color → FX**. Combined with **Shimmer Mode = Wave
 
 ## Settings
 
-The format pane is organized into 10 cards. Most cards have an **Apply to** dropdown — set defaults under "All toggles" or override per bound field independently. Per-toggle overrides survive field reordering via an internal slot map.
+The format pane is organized into 12 cards. Most cards have an **Apply to** dropdown — set defaults under "All toggles" or override per bound field independently. Per-toggle overrides survive field reordering via an internal slot map.
 
 ### Five settings you'll touch most
 
 1. **Thumb → Accent Color** — the dominant brand color of the visual; drives thumb gradient + active symbol + glow
 2. **Sizing → Size Mode** — `Fixed` (default 31 px) for a consistent pill, `Fit Container` to stretch into available space
-3. **Capsule → Roundness (%)** — `100` for a full pill, `0` for a rectangular slicer feel
+3. **Track Fill → Track Radius (%)** — `100` for a full pill, `0` for a rectangular slicer feel
 4. **Animation → Track Shimmer** — turn ON for the sweeping highlight effect; pair with **Shimmer Mode** for per-value vs wave sweep
 5. **Selection Mode → Multi Select** — turn ON when users should be able to select multiple values at once
 
@@ -214,18 +216,39 @@ Title (label text) shown next to each toggle.
 How big the toggle renders.
 
 - **Size Mode** — `Fit Container` (toggle stretches to fill its area, buttons share equal width) or `Fixed` (default — uses an explicit pixel size)
-- **Fixed Size (px)** — toggle height; padding, gap, thumb spread all scale from this (default `31`)
+- **Fixed Size (px)** — toggle height; padding, gap, thumb spread all scale from this (default `31`). Hidden in Fit Container mode
 - **Equal-Width Buttons** — when ON, every button shares the toggle's width equally regardless of label length; when OFF, each button takes its natural width (default OFF)
 
 ### Capsule
 
-Track shape and the glass surface beneath the buttons.
+Outer capsule shape and the gap around the thumb.
 
-- **Roundness (%)** — corner radius as a percentage of toggle height. `0` = sharp, `100` = full pill (default `100`)
+- **Capsule Radius (px)** — fixed corner radius for the outer capsule only. `0` (default) = follow **Track Fill → Track Radius (%)**
 - **Track Padding (px)** — gap between thumb and track edge. `0` = thumb fills edge-to-edge; higher = thinner thumb floating in a larger capsule (default `3`)
-- **Track Top α (×1000)** — top of the track's vertical gradient (white at α/1000). Default `40` = `rgba(255,255,255,0.040)`
-- **Track Bottom α (×1000)** — bottom of the gradient (default `15` = `0.015`). Top + bottom together create the glass-curve illusion
-- **Track Border α (×1000)** — 1px outline around the capsule (default `60` = `0.060`)
+
+### Track Fill
+
+The glass surface beneath the buttons.
+
+- **Track Radius (%)** — corner radius as a percentage of toggle height, used by the track, thumb and buttons (and the capsule when Capsule Radius is `0`). `0` = sharp, `100` = full pill (default `100`)
+- **Background Color** — tint of the track gradient (default `#FFFFFF`)
+- **Background Top α (×1000)** — top of the track's vertical gradient. Default `40` = `0.040`
+- **Background Bottom α (×1000)** — bottom of the gradient (default `15` = `0.015`). Top + bottom together create the glass-curve illusion
+- **Border α (×1000)** — 1px outline around the capsule (default `60` = `0.060`)
+- **Edge Line Color** — thin line along the capsule's top and bottom edges (default `#000000`)
+- **Edge Line α (×100)** — edge line opacity (default `40` = 0.40)
+- **Edge Line Blur (px)** — softens the edge line; `0` = crisp (default `0`)
+
+### Thumb Style
+
+Shape and fill of the sliding thumb.
+
+- **Fill Style** — `Glass` (default, translucent accent gradient) or `Solid` (opaque accent fill)
+- **Shape** — `Pill` (default) or `Parallelogram`
+- **Angle Direction** — `Right (/)` (default) or `Left (\)`; shown only for Parallelogram
+- **Skew Amount (%)** — slant of the parallelogram, 4–25 (default `10`); shown only for Parallelogram
+- **Floating Thumb** — when ON, the thumb overhangs the track top and bottom (default OFF)
+- **Overhang (px)** — how far the floating thumb extends past the track, 0–16 (default `6`); shown only when Floating Thumb is ON
 
 ### Content
 
@@ -278,8 +301,8 @@ Thumb-slide timing and the optional shimmer band.
 Layout direction when multiple fields are bound, and the layout of values inside one toggle.
 
 - **Layout Direction** — `Auto` (vertical when any title is positioned left/right, horizontal otherwise) / `Vertical` / `Horizontal`. Default `Auto`
-- **Vertical Alignment** — `Stretch` (default — fill height) / `Top` / `Center` / `Bottom`. Stretch makes all toggles share the tallest height; the others use natural height
-- **Horizontal Alignment** — `Stretch` (default) / `Left` / `Center` / `Right`. Same logic on the horizontal axis
+- **Vertical Alignment** — `Stretch` / `Top` / `Center` (default) / `Bottom`. Stretch makes all toggles share the tallest height; the others use natural height. Hidden in Fit Container mode
+- **Horizontal Alignment** — `Stretch` / `Left` / `Center` (default) / `Right`. Same logic on the horizontal axis. Hidden in Fit Container mode
 - **Values Layout** — how buttons inside ONE toggle arrange. `Horizontal` (default) places them side-by-side; `Vertical` stacks them top-to-bottom. Wave shimmer follows this axis; Per-Value shimmer stays horizontal regardless
 
 ### Spacing
