@@ -256,7 +256,7 @@ Optional symbols (small mono character before each label) and label visibility.
 
 - **Apply to** — All toggles or per-field override
 - **Show Symbols** — show/hide the symbol prefix (default ON)
-- **Symbol A / B / C** — text per side (defaults `$` `D` `M`); Symbol C only renders when the field has 3 distinct values; sides D+ render label-only
+- **Symbol A / B / C** — text per side (defaults `$` `D` `M`); Symbol A, B and C show on the 1st, 2nd and 3rd buttons; the 4th button onward is label-only
 - **Symbol Font Size (px)** — default `12`
 - **Show Labels** — show/hide the value labels themselves; labels come from the bound field's distinct values and are not editable here (default ON)
 - **Label Font Size (px)** — default `12`
@@ -277,7 +277,7 @@ Label and symbol colors per state. Every color exposes the **FX lightning bolt**
 The sliding "selection pill" on top of the capsule, plus its glow.
 
 - **Apply to** — All toggles or per-field override
-- **Accent Color** — drives the thumb's tinted gradient, the active symbol color, and the glow ring + bloom (default `#60A5FA`, FX-enabled). The dominant brand color of the visual
+- **Accent Color** — drives the thumb's tinted gradient and the glow ring + bloom (default `#60A5FA`, FX-enabled). The dominant brand color of the visual
 - **Ring α (×100)** — opacity of the 1px tinted ring tightly hugging the thumb (default `18` = 0.18)
 - **Bloom α (×100)** — opacity of the soft glow bleeding from beneath the thumb — the main "backlit" effect (default `45` = 0.45)
 - **Bloom Spread (px)** — how far the bloom extends. `0` = no bloom; larger = more diffuse (default `14`)
